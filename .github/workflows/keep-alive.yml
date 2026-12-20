@@ -1,0 +1,40 @@
+name: Keep Repositories Alive
+
+on:
+  workflow_dispatch: # 允许手动触发
+  schedule:
+    # 每月 1 日和 29 日运行（UTC 00:00，北京时间 08:00）。
+    # 空提交会被计为仓库活动，避免公开仓库连续 60 天无活动导致定时工作流被 GitHub 自动停用。
+    - cron: '0 0 */28 * *'
+
+permissions:
+  contents: write
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Keep repository alive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          COMMIT_MESSAGES=(
+            "chore: routine maintenance"
+            "ci: trigger periodic build"
+            "docs: sync with latest changes"
+            "refactor: minor adjustments"
+          )
+          RANDOM_INDEX=$((RANDOM % ${#COMMIT_MESSAGES[@]}))
+          COMMIT_MESSAGE=${COMMIT_MESSAGES[$RANDOM_INDEX]}
+          echo "Using commit message: '$COMMIT_MESSAGE'"
+
+          git commit --allow-empty -m "$COMMIT_MESSAGE"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          echo "Successfully pushed keep-alive commit to ${GITHUB_REPOSITORY}"
